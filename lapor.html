@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lapor Masalah - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-24"><div class="max-w-2xl mx-auto px-5">
+  <h1 class="text-3xl font-extrabold">Lapor Masalah Kost</h1>
+  <p class="text-slate-500 mt-2 mb-6">Sampaikan kendala fasilitas agar pemilik dapat segera menindaklanjuti.</p>
+  <form id="f" class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 space-y-4">
+    <div><label class="block text-sm font-bold mb-1">Pilih Kost</label><select id="kost" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></select></div>
+    <div><label class="block text-sm font-bold mb-1">Judul Keluhan</label><input id="title" required placeholder="Contoh: Keran kamar mandi bocor" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+    <div><label class="block text-sm font-bold mb-1">Detail Masalah</label><textarea id="desc" rows="4" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></textarea></div>
+    <button class="w-full bg-primary text-white py-3 rounded-lg font-bold hover:bg-orange-600 transition shadow-lg shadow-orange-500/20">Kirim Laporan</button>
+  </form>
+  <h2 class="font-bold text-lg mt-10 mb-3">Laporan Saya</h2><div id="mine" class="space-y-3"></div>
+</div></main>
+<script>
+const me = MK.require(); const $ = id => document.getElementById(id);
+async function mine() {
+  $('mine').innerHTML = '<div class="sk h-20"></div>';
+  const rs = await MK.listReports({ user_id: me.id });
+  $('mine').innerHTML = rs.length ? rs.map(r => `<div class="fade bg-white rounded-xl border border-slate-100 p-4"><div class="flex justify-between items-start"><b>${MK.esc(r.title)}</b>${MK.badge(r.status)}</div><p class="text-sm text-slate-500 mt-1">${MK.esc(r.description)}</p><p class="text-xs text-slate-400 mt-2">${MK.esc(r.kost ? r.kost.name : '')} • ${MK.ago(r.created_at)}</p></div>`).join('') : MK.empty('✅', 'Belum ada laporan', 'Semua aman terkendali.');
+}
+(async () => {
+  const ks = await MK.listKosts();
+  $('kost').innerHTML = ks.map(k => `<option value="${k.id}">${MK.esc(k.name)} (${MK.esc(k.location)})</option>`).join('');
+  mine();
+})();
+$('f').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); MK.busy(b, true);
+  await MK.createReport({ kost_id: +$('kost').value, title: $('title').value.trim(), description: $('desc').value.trim() });
+  MK.busy(b, false); e.target.reset(); MK.toast('Laporan berhasil dikirim ke pemilik kost!'); mine();
+};
+</script></body></html>

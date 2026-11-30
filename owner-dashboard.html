@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dashboard Pemilik - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-24"><div class="max-w-7xl mx-auto px-5">
+  <div class="flex flex-wrap justify-between items-end gap-4 mb-8">
+    <div><h1 class="text-3xl font-extrabold">Dashboard Pemilik</h1><p class="text-slate-500 mt-1">Kelola properti dan pantau calon penghuni Anda.</p></div>
+    <a href="owner-create.html" class="bg-ink text-white px-5 py-3 rounded-lg font-semibold hover:bg-primary transition shadow-lg">+ Tambah Kos Baru</a>
+  </div>
+  <div id="stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10"></div>
+  <div class="grid lg:grid-cols-3 gap-8">
+    <div class="lg:col-span-2"><h2 class="text-xl font-bold mb-4">🏠 Properti Saya</h2><div id="kosts" class="space-y-4"></div></div>
+    <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm h-fit"><h2 class="text-lg font-bold mb-4">🔔 Permintaan Sewa</h2><div id="reqs" class="space-y-4"></div></div>
+  </div>
+</div></main>
+<script>
+const me = MK.require('owner'); const $ = id => document.getElementById(id);
+async function render() {
+  $('stats').innerHTML = Array(4).fill('<div class="sk h-24"></div>').join('');
+  const [ks, rq] = await Promise.all([MK.listKosts({ owner: me.id }), MK.listRequests(me.id)]);
+  const rooms = ks.reduce((a, k) => a + k.total_rooms, 0), occ = ks.reduce((a, k) => a + k.occupied_rooms, 0), rev = ks.reduce((a, k) => a + k.price * k.occupied_rooms, 0);
+  const st = [['Total Properti', ks.length, '🏘️'], ['Total Kamar', rooms, '🚪'], ['Tingkat Hunian', (rooms ? Math.round(occ / rooms * 100) : 0) + '%', '📈'], ['Est. Pendapatan / Bulan', MK.rp(rev), '💰']];
+  $('stats').innerHTML = st.map(([l, v, i]) => `<div class="fade bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-lg transition"><div class="text-2xl">${i}</div><p class="text-2xl font-extrabold mt-2">${v}</p><p class="text-xs text-slate-400 font-semibold uppercase tracking-wider mt-1">${l}</p></div>`).join('');
+
+  $('kosts').innerHTML = ks.length ? ks.map(k => `<div class="fade bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-wrap sm:flex-nowrap gap-4 items-center">
+    <img src="${MK.cover(k)}" class="w-20 h-20 rounded-xl object-cover shrink-0">
+    <div class="flex-grow min-w-0"><div class="flex flex-wrap items-center gap-2"><h3 class="font-bold">${MK.esc(k.name)}</h3>${MK.badge(k.type, 'TYPE')}<span class="px-2.5 py-1 rounded-full text-xs font-bold ${k.full ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">${k.full ? 'Penuh' : 'Tersedia'}</span></div>
+      <p class="text-sm text-slate-500 mt-1">${MK.esc(k.location)} • ${MK.rp(k.price)}</p><p class="text-xs text-slate-400 mt-1">Terisi ${k.occupied_rooms}/${k.total_rooms} kamar${k.reviews ? ' • ★ ' + k.rating.toFixed(1) : ''}</p></div>
+    <div class="flex gap-2"><a href="owner-manage.html?id=${k.id}" class="px-4 py-2 bg-orange-50 text-primary font-semibold rounded-lg hover:bg-primary hover:text-white transition">Kelola</a><button data-del="${k.id}" data-name="${MK.esc(k.name)}" class="px-4 py-2 bg-red-50 text-red-600 font-semibold rounded-lg hover:bg-red-600 hover:text-white transition">Hapus</button></div></div>`).join('')
+    : MK.empty('🏗️', 'Belum ada properti', 'Tambahkan kost pertama Anda untuk mulai menerima penyewa.');
+
+  $('reqs').innerHTML = rq.length ? rq.map(r => `<div class="fade border-b border-slate-100 pb-4 last:border-0 last:pb-0"><div class="flex justify-between text-xs mb-2"><span class="font-bold px-2 py-1 rounded bg-blue-50 text-blue-600">${MK.esc(r.kost.name)}</span><span class="text-slate-400">${MK.ago(r.created_at)}</span></div>
+    <div class="flex gap-3 items-center"><div class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500">${MK.esc(r.tenant.name[0].toUpperCase())}</div><div><p class="font-bold text-sm">${MK.esc(r.tenant.name)}</p><a target="_blank" href="https://wa.me/${MK.wa(r.tenant.phone)}" class="text-xs text-emerald-600 hover:underline">💬 ${MK.esc(r.tenant.phone || '-')}</a></div></div>
+    <div class="mt-3">${r.status === 'pending' ? `<div class="flex gap-2"><button data-req="${r.id}" data-s="approved" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Terima</button><button data-req="${r.id}" data-s="rejected" class="flex-1 py-1.5 rounded-lg bg-slate-100 text-red-600 text-sm font-semibold hover:bg-red-50">Tolak</button></div>` : MK.badge(r.status)}</div></div>`).join('')
+    : '<p class="text-sm text-slate-400 text-center py-6">📭 Belum ada permintaan sewa.</p>';
+}
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-del]'), r = e.target.closest('[data-req]');
+  if (d) { if (!await MK.confirm(`Hapus profil kos "${d.dataset.name}"? Data terkait ikut terhapus.`)) return; MK.busy(d, true); await MK.deleteKost(+d.dataset.del); MK.toast('Profil kos berhasil dihapus.'); render(); }
+  if (r) { MK.busy(r, true); try { await MK.setRequest(+r.dataset.req, r.dataset.s); MK.toast(r.dataset.s === 'approved' ? 'Permintaan diterima. Kamar terisi bertambah.' : 'Permintaan ditolak.', r.dataset.s === 'approved' ? 'success' : 'warning'); } catch (err) { MK.toast(err.message, 'error'); } render(); }
+});
+if (me) render();
+</script></body></html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Masuk - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-28 px-5"><div class="max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
+  <h1 class="text-2xl font-extrabold text-center mb-1">Selamat Datang 👋</h1>
+  <p class="text-center text-slate-500 text-sm mb-6">Masuk ke akun ManajerKost Anda</p>
+  <form id="f" class="space-y-4">
+    <div><label class="block text-sm font-semibold mb-1">Email</label><input id="email" type="email" required placeholder="owner@manajerkost.com" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+    <div><label class="block text-sm font-semibold mb-1">Password</label><input id="pw" type="password" required placeholder="password" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+    <button class="w-full bg-primary text-white py-3 rounded-lg font-bold hover:bg-orange-600 transition">Masuk</button>
+  </form>
+  <div class="mt-5 p-3 rounded-lg bg-orange-50 text-xs text-slate-600">Demo: <b>owner@manajerkost.com</b> / <b>user@manajerkost.com</b> — password: <b>password</b></div>
+  <p class="text-center text-sm text-slate-500 mt-4">Belum punya akun? <a href="register.html" class="text-primary font-bold hover:underline">Daftar</a></p>
+</div></main>
+<script>
+if (MK.cur()) location.href = 'index.html';
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); MK.busy(b, true);
+  try {
+    const u = await MK.login(document.getElementById('email').value.trim(), document.getElementById('pw').value);
+    MK.toast('Berhasil masuk. Selamat datang, ' + u.name.split(' ')[0] + '!');
+    setTimeout(() => location.href = u.role === 'owner' ? 'owner-dashboard.html' : 'index.html', 600);
+  } catch (err) { MK.busy(b, false); MK.toast(err.message, 'error'); }
+};
+</script></body></html>

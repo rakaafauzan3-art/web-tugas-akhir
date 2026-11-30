@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Detail Kost - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-24"><div id="root" class="max-w-5xl mx-auto px-5"><div class="sk h-80"></div><div class="sk h-40 mt-6"></div></div></main>
+<div id="lightbox" class="hidden fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4 cursor-zoom-out"><img id="lb-img" class="max-h-full max-w-full rounded-xl"></div>
+<script>
+const slug = new URLSearchParams(location.search).get('slug'), root = document.getElementById('root'), me = MK.cur();
+let kost, imgs = [], idx = 0, rating = 5, dur = 1;
+const DISC = { 1: 0, 3: 0.03, 6: 0.05, 12: 0.1 };
+
+async function init() {
+  kost = await MK.getKost('slug', slug);
+  if (!kost) { root.innerHTML = MK.empty('🔎', 'Kost tidak ditemukan', '<a href="index.html" class="text-primary underline">Kembali ke beranda</a>'); return; }
+  document.title = kost.name + ' - ManajerKost';
+  imgs = kost.images && kost.images.length ? kost.images : [MK.ph(kost.name)];
+  const fav = me && (me.favs || []).includes(kost.id);
+  root.innerHTML = `
+  <div class="grid md:grid-cols-5 gap-3 fade">
+    <div class="md:col-span-4 h-72 md:h-96 rounded-2xl overflow-hidden cursor-zoom-in"><img id="main-img" src="${imgs[0]}" class="w-full h-full object-cover" onclick="openLb()"></div>
+    <div class="flex md:flex-col gap-3 overflow-auto">${imgs.map((s, i) => `<img src="${s}" onclick="pick(${i})" class="h-20 md:h-[4.4rem] w-28 md:w-full object-cover rounded-xl cursor-pointer border-2 ${i ? 'border-transparent' : 'border-primary'} hover:opacity-80 transition thumb">`).join('')}</div>
+  </div>
+  <div class="grid lg:grid-cols-3 gap-6 mt-6">
+    <div class="lg:col-span-2 space-y-6">
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2 mb-3">${MK.badge(kost.type, 'TYPE')}<span class="px-2.5 py-1 rounded-full text-xs font-bold ${kost.full ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">${kost.full ? 'Penuh' : 'Sisa ' + (kost.total_rooms - kost.occupied_rooms) + ' kamar'}</span></div>
+        <div class="flex justify-between gap-3"><h1 class="text-3xl font-extrabold">${MK.esc(kost.name)}</h1>
+          <div class="flex gap-2 shrink-0"><button id="fav" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-orange-100 text-lg">${fav ? '❤️' : '🤍'}</button><button id="share" class="px-4 h-10 rounded-full bg-slate-100 hover:bg-orange-100 text-sm font-bold">🔗 Bagikan</button></div></div>
+        <p class="text-slate-500 mt-1">📍 ${MK.esc(kost.address)}</p>
+        <p class="mt-2 text-sm">${kost.reviews ? MK.stars(kost.rating) + ' <b>' + kost.rating.toFixed(1) + '</b> <span class="text-slate-400">(' + kost.reviews + ' ulasan)</span>' : '<span class="text-slate-400">Belum ada ulasan</span>'}</p>
+        <h3 class="font-bold mt-6 mb-2">Deskripsi</h3><p class="text-slate-600 leading-relaxed">${MK.esc(kost.description)}</p>
+        <h3 class="font-bold mt-6 mb-3">Fasilitas</h3><div class="flex flex-wrap gap-2">${MK.pills(kost.facilities) || '<span class="text-slate-400 text-sm">-</span>'}</div>
+        ${kost.announcement ? `<div class="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm"><b>📢 Pengumuman:</b> ${MK.esc(kost.announcement)}</div>` : ''}
+      </div>
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><h3 class="font-bold text-lg mb-4">Ulasan Penghuni</h3><div id="review-form"></div><div id="reviews" class="space-y-4 mt-4"><div class="sk h-16"></div></div></div>
+    </div>
+    <aside class="space-y-4 lg:sticky lg:top-24 h-fit">
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-lg">
+        <p class="text-3xl font-extrabold text-primary">${MK.rp(kost.price)}<span class="text-sm text-slate-400 font-normal"> /bulan</span></p>
+        <h4 class="font-bold mt-5 mb-2 text-sm">Kalkulator Estimasi Sewa</h4>
+        <div class="grid grid-cols-4 gap-2" id="durs">${[1, 3, 6, 12].map(d => `<button data-d="${d}" class="py-2 rounded-lg text-sm font-bold border ${d === 1 ? 'bg-primary text-white border-primary' : 'border-slate-200 hover:border-primary'}">${d} bln</button>`).join('')}</div>
+        <div id="calc" class="mt-3 p-4 rounded-xl bg-slate-50 text-sm space-y-1"></div>
+        <div id="actions" class="mt-5 space-y-3"></div><div id="rent-state"></div>
+      </div>
+    </aside>
+  </div>`;
+  document.getElementById('durs').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; dur = +b.dataset.d; [...b.parentNode.children].forEach(x => x.className = `py-2 rounded-lg text-sm font-bold border ${x === b ? 'bg-primary text-white border-primary' : 'border-slate-200 hover:border-primary'}`); calc(); };
+  document.getElementById('fav').onclick = async e => { if (!me) return MK.toast('Masuk terlebih dahulu untuk menyimpan favorit.', 'warning'); const on = await MK.toggleFav(kost.id); e.target.textContent = on ? '❤️' : '🤍'; MK.toast(on ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit'); };
+  document.getElementById('share').onclick = async () => { try { await navigator.clipboard.writeText(location.href); MK.toast('Link kost berhasil disalin!'); } catch { MK.toast('Gagal menyalin link.', 'error'); } };
+  document.getElementById('lightbox').onclick = () => document.getElementById('lightbox').classList.add('hidden');
+  calc(); actions(); reviews();
+}
+function pick(i) { idx = i; document.getElementById('main-img').src = imgs[i]; document.querySelectorAll('.thumb').forEach((t, j) => t.classList.toggle('border-primary', j === i)); document.querySelectorAll('.thumb').forEach((t, j) => t.classList.toggle('border-transparent', j !== i)); }
+function openLb() { document.getElementById('lb-img').src = imgs[idx]; document.getElementById('lightbox').classList.remove('hidden'); }
+function calc() {
+  const sub = kost.price * dur, d = DISC[dur], off = sub * d;
+  document.getElementById('calc').innerHTML = `<div class="flex justify-between"><span>${dur} × ${MK.rp(kost.price)}</span><span>${MK.rp(sub)}</span></div>${d ? `<div class="flex justify-between text-emerald-600 font-semibold"><span>Diskon ${d * 100}%</span><span>- ${MK.rp(off)}</span></div>` : ''}<div class="flex justify-between font-extrabold text-base pt-2 border-t border-slate-200"><span>Total</span><span>${MK.rp(sub - off)}</span></div>`;
+}
+async function actions() {
+  const a = document.getElementById('actions'), phone = kost.contact_phone;
+  const wa = phone ? `<a target="_blank" href="https://wa.me/${MK.wa(phone)}?text=${encodeURIComponent('Halo, saya tertarik dengan ' + kost.name + ' di ManajerKost.')}" class="block text-center bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition">💬 WhatsApp ${MK.esc(phone)}</a>` : '';
+  if (!me) a.innerHTML = `<a href="login.html" class="block text-center bg-ink text-white py-3 rounded-xl font-bold hover:bg-slate-700 transition">Masuk untuk Menyewa</a>${wa}`;
+  else if (me.role === 'owner') a.innerHTML = `<div class="p-3 rounded-xl bg-orange-50 text-orange-800 text-sm text-center">Login sebagai Pemilik. Gunakan akun Penghuni untuk menyewa.</div>${wa}`;
+  else {
+    a.innerHTML = `<button id="rent" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-orange-600 transition shadow-lg shadow-orange-500/30" ${kost.full ? 'disabled' : ''}>${kost.full ? 'Kamar Penuh' : 'Ajukan Sewa'}</button>${wa}`;
+    const ex = await MK.myRequest(kost.id);
+    if (ex) { document.getElementById('rent').disabled = true; document.getElementById('rent').textContent = 'Permintaan Terkirim'; document.getElementById('rent-state').innerHTML = `<p class="mt-3 text-sm text-center text-slate-500">Status: ${MK.badge(ex.status)}</p>`; }
+    document.getElementById('rent').onclick = async e => {
+      const b = e.currentTarget; MK.busy(b, true);
+      try { await MK.requestRent(kost.id); MK.toast('Permintaan terkirim! Pemilik akan menghubungi Anda.'); MK.busy(b, false); b.disabled = true; b.textContent = 'Permintaan Terkirim'; }
+      catch (err) { MK.busy(b, false); MK.toast(err.message, 'warning'); }
+    };
+  }
+}
+async function reviews() {
+  const rs = await MK.listReviews(kost.id);
+  document.getElementById('reviews').innerHTML = rs.length ? rs.map(r => `<div class="fade border-b border-slate-100 pb-4 last:border-0"><div class="flex justify-between text-sm"><b>${MK.esc(r.user.name)}</b><span class="text-slate-400">${MK.ago(r.created_at)}</span></div><div class="my-1">${MK.stars(r.rating)}</div><p class="text-sm text-slate-600">${MK.esc(r.comment)}</p></div>`).join('') : MK.empty('💬', 'Belum ada ulasan', 'Jadilah yang pertama memberi ulasan.');
+  const f = document.getElementById('review-form');
+  if (!me || me.role !== 'user') { f.innerHTML = `<p class="text-sm text-slate-400">${me ? 'Hanya penghuni yang dapat memberi ulasan.' : '<a href="login.html" class="text-primary underline">Masuk</a> untuk memberi ulasan.'}</p>`; return; }
+  f.innerHTML = `<div class="bg-slate-50 rounded-xl p-4"><div id="stars" class="text-3xl cursor-pointer select-none"></div><textarea id="comment" rows="2" placeholder="Ceritakan pengalaman Anda..." class="w-full mt-2 border border-slate-200 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-primary/40"></textarea><button id="send-review" class="mt-2 bg-ink text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-primary transition">Kirim Ulasan</button></div>`;
+  const draw = () => document.getElementById('stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<span data-s="${i}" class="${i <= rating ? 'text-amber-400' : 'text-slate-300'}">★</span>`).join('');
+  draw(); document.getElementById('stars').onclick = e => { if (e.target.dataset.s) { rating = +e.target.dataset.s; draw(); } };
+  document.getElementById('send-review').onclick = async e => {
+    const c = document.getElementById('comment').value.trim(); if (!c) return MK.toast('Tulis ulasan terlebih dahulu.', 'warning');
+    MK.busy(e.currentTarget, true); await MK.addReview({ kost_id: kost.id, rating, comment: c }); MK.toast('Ulasan berhasil dikirim!');
+    kost = await MK.getKost('id', kost.id); reviews();
+  };
+}
+init();
+</script></body></html>

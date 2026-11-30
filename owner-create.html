@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tambah Kost Baru - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-24"><div class="max-w-3xl mx-auto px-5">
+  <a href="owner-dashboard.html" class="text-sm text-slate-500 hover:text-primary">&larr; Kembali ke Dashboard</a>
+  <h1 class="text-3xl font-extrabold mt-3">Tambah Properti Kost</h1>
+  <p class="text-slate-500 mt-1 mb-6">Lengkapi detail agar kost Anda menarik bagi calon penghuni.</p>
+  <form id="f" class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 space-y-5">
+    <div><label class="block text-sm font-bold mb-2">Galeri Foto (maks. 5)</label>
+      <input id="files" type="file" accept="image/*" multiple class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-semibold file:bg-orange-50 file:text-primary cursor-pointer">
+      <div id="prev" class="flex flex-wrap gap-3 mt-3"></div></div>
+    <div><label class="block text-sm font-bold mb-1">Nama Kost</label><input id="name" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40" placeholder="Kost Griya Melati"></div>
+    <div class="grid md:grid-cols-3 gap-4">
+      <div><label class="block text-sm font-bold mb-1">Harga / Bulan (Rp)</label><input id="price" type="number" min="0" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+      <div><label class="block text-sm font-bold mb-1">Tipe Kost</label><select id="type" class="w-full border border-slate-200 rounded-lg p-3 outline-none"><option value="putra">Putra</option><option value="putri">Putri</option><option value="campur">Campur</option></select></div>
+      <div><label class="block text-sm font-bold mb-1">Jumlah Kamar</label><input id="rooms" type="number" min="1" value="10" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div><label class="block text-sm font-bold mb-1">Area / Lokasi</label><input id="location" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40" placeholder="Tembalang, Semarang"></div>
+      <div><label class="block text-sm font-bold mb-1">No. HP / WhatsApp</label><input id="phone" type="tel" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></div>
+    </div>
+    <div><label class="block text-sm font-bold mb-2">Fasilitas</label><div id="facs" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div></div>
+    <div><label class="block text-sm font-bold mb-1">Deskripsi</label><textarea id="desc" rows="4" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></textarea></div>
+    <div><label class="block text-sm font-bold mb-1">Alamat Lengkap</label><textarea id="addr" rows="2" required class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40"></textarea></div>
+    <div class="text-right"><button class="bg-ink text-white px-8 py-3 rounded-lg font-bold hover:bg-primary transition shadow-lg">Simpan Kost</button></div>
+  </form>
+</div></main>
+<script>
+const me = MK.require('owner'); const $ = id => document.getElementById(id);
+let images = [];
+if (me) $('phone').value = me.phone || '';
+$('facs').innerHTML = Object.entries(MK.FAC).map(([k, [i, l]]) => `<label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-lg text-sm cursor-pointer hover:border-primary has-[:checked]:bg-orange-50 has-[:checked]:border-primary"><input type="checkbox" value="${k}" class="accent-orange-500">${i} ${l}</label>`).join('');
+function prev() { $('prev').innerHTML = images.map((s, i) => `<div class="relative"><img src="${s}" class="w-24 h-20 object-cover rounded-lg border"><button type="button" data-rm="${i}" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white text-xs">✕</button></div>`).join(''); }
+$('prev').onclick = e => { const i = e.target.dataset.rm; if (i !== undefined) { images.splice(+i, 1); prev(); } };
+$('files').onchange = async e => {
+  for (const f of [...e.target.files]) { if (images.length >= 5) { MK.toast('Maksimal 5 foto.', 'warning'); break; } try { images.push(await MK.compressImage(f)); } catch { MK.toast('Gagal memproses satu foto.', 'error'); } }
+  e.target.value = ''; prev();
+};
+$('f').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button[class*="bg-ink"]'); MK.busy(b, true);
+  const name = $('name').value.trim();
+  try {
+    await MK.createKost({ user_id: me.id, name, slug: MK.slugify(name), description: $('desc').value.trim(), price: +$('price').value, location: $('location').value.trim(), address: $('addr').value.trim(), contact_phone: $('phone').value.trim(), type: $('type').value, facilities: [...document.querySelectorAll('#facs input:checked')].map(c => c.value), images, total_rooms: +$('rooms').value });
+    MK.toast('Kost berhasil ditambahkan!'); setTimeout(() => location.href = 'owner-dashboard.html', 700);
+  } catch (err) { MK.busy(b, false); MK.toast(err.message, 'error'); }
+};
+</script></body></html>

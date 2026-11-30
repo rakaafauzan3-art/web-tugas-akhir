@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ManajerKost - Marketplace Kost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-16">
+  <section class="bg-gradient-to-b from-orange-100 via-orange-50 to-slate-50 px-5 pt-16 pb-24 text-center">
+    <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight leading-tight">Cari Kost Nyaman,<br><span class="text-primary">Hidup Aman</span></h1>
+    <p class="text-slate-500 mt-5 max-w-xl mx-auto">Temukan hunian impian atau sewakan kost Anda dengan mudah. Dilengkapi rating, ulasan, dan pelaporan masalah yang transparan.</p>
+    <div id="hero-cta" class="mt-8 flex justify-center gap-3 flex-wrap"></div>
+  </section>
+
+  <section id="rekomendasi" class="max-w-7xl mx-auto px-5 -mt-12">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-4 grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
+      <input id="q" placeholder="🔍 Cari nama / lokasi" class="col-span-2 md:col-span-2 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+      <input id="min" type="number" placeholder="Harga min" class="border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+      <input id="max" type="number" placeholder="Harga max" class="border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+      <select id="type" class="border border-slate-200 rounded-lg p-3 outline-none"><option value="">Semua Tipe</option><option value="putra">Putra</option><option value="putri">Putri</option><option value="campur">Campur</option></select>
+      <select id="sort" class="border border-slate-200 rounded-lg p-3 outline-none"><option value="new">Terbaru</option><option value="price_asc">Harga Termurah</option><option value="price_desc">Harga Termahal</option><option value="rating">Rating Tertinggi</option></select>
+      <label class="col-span-2 md:col-span-6 flex items-center gap-2 font-semibold text-slate-600"><input id="avail" type="checkbox" class="accent-orange-500 w-4 h-4"> Hanya tampilkan yang masih ada kamar kosong</label>
+    </div>
+    <div class="flex justify-between items-end mt-10 mb-5"><h2 class="text-2xl font-bold">Rekomendasi Kost</h2><p id="count" class="text-sm text-slate-400"></p></div>
+    <div id="list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </section>
+</main>
+<script>
+const u = MK.cur();
+document.getElementById('hero-cta').innerHTML = `<a href="#rekomendasi" class="px-7 py-3.5 bg-primary text-white font-bold rounded-full shadow-lg shadow-orange-500/30 hover:scale-105 transition">Cari Kost</a>` +
+  (u && u.role === 'owner' ? `<a href="owner-dashboard.html" class="px-7 py-3.5 bg-white border border-slate-200 font-bold rounded-full hover:border-primary transition">Dashboard Pemilik</a>`
+   : u ? '' : `<a href="register.html" class="px-7 py-3.5 bg-white border border-slate-200 font-bold rounded-full hover:border-primary transition">Sewakan Kost</a>`);
+
+const $ = id => document.getElementById(id), list = $('list');
+let tok = 0, timer;
+const card = k => {
+  const fav = ((MK.cur() || {}).favs || []).includes(k.id);
+  return `<article class="fade group bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 overflow-hidden flex flex-col">
+    <div class="relative h-52 overflow-hidden"><a href="kost-detail.html?slug=${k.slug}"><img src="${MK.cover(k)}" alt="${MK.esc(k.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500"></a>
+      <span class="absolute top-3 left-3 ${k.full ? 'bg-red-500' : 'bg-emerald-500'} text-white text-xs font-bold px-3 py-1 rounded-full">${k.full ? 'Penuh' : 'Sisa ' + (k.total_rooms - k.occupied_rooms) + ' kamar'}</span>
+      <button data-fav="${k.id}" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur text-lg hover:scale-110 transition">${fav ? '❤️' : '🤍'}</button></div>
+    <div class="p-5 flex flex-col flex-grow">
+      <div class="flex items-center justify-between mb-2">${MK.badge(k.type, 'TYPE')}<span class="text-sm font-semibold">${k.reviews ? MK.stars(k.rating) + ' ' + k.rating.toFixed(1) + ' <span class="text-slate-400 font-normal">(' + k.reviews + ')</span>' : '<span class="text-slate-400 font-normal">Belum ada ulasan</span>'}</span></div>
+      <h3 class="font-bold text-lg group-hover:text-primary transition"><a href="kost-detail.html?slug=${k.slug}">${MK.esc(k.name)}</a></h3>
+      <p class="text-sm text-slate-500 mt-1">📍 ${MK.esc(k.location)}</p>
+      <div class="flex flex-wrap gap-1.5 mt-3 flex-grow">${MK.pills(k.facilities, 4)}${k.facilities.length > 4 ? `<span class="text-xs text-slate-400 self-center">+${k.facilities.length - 4}</span>` : ''}</div>
+      <p class="mt-4 pt-4 border-t border-slate-100 text-primary font-extrabold text-lg">${MK.rp(k.price)} <span class="text-xs text-slate-400 font-normal">/bulan</span></p>
+    </div></article>`;
+};
+async function load() {
+  const my = ++tok; list.innerHTML = MK.skCards(3);
+  const ks = await MK.listKosts({ q: $('q').value.trim(), min: $('min').value, max: $('max').value, type: $('type').value, avail: $('avail').checked, sort: $('sort').value });
+  if (my !== tok) return;
+  $('count').textContent = ks.length + ' kost ditemukan';
+  list.innerHTML = ks.length ? ks.map(card).join('') : MK.empty('🏚️', 'Kost tidak ditemukan', 'Coba ubah kata kunci atau filter pencarian Anda.');
+}
+['q', 'min', 'max'].forEach(i => $(i).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); }));
+['type', 'sort', 'avail'].forEach(i => $(i).addEventListener('change', load));
+list.addEventListener('click', async e => {
+  const b = e.target.closest('[data-fav]'); if (!b) return;
+  if (!MK.cur()) return MK.toast('Masuk terlebih dahulu untuk menyimpan favorit.', 'warning');
+  const on = await MK.toggleFav(+b.dataset.fav);
+  b.textContent = on ? '❤️' : '🤍'; MK.toast(on ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit');
+});
+load();
+</script></body></html>

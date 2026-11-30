@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daftar - ManajerKost</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="app.js"></script></head>
+<body class="bg-slate-50 font-sans text-slate-900 antialiased min-h-screen flex flex-col">
+<main class="flex-grow pt-28 px-5"><div class="max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
+  <div class="flex items-center gap-2 mb-6 text-xs font-bold"><span id="s1" class="px-3 py-1 rounded-full bg-primary text-white">1. Data Diri</span><span class="flex-grow h-px bg-slate-200"></span><span id="s2" class="px-3 py-1 rounded-full bg-slate-100 text-slate-400">2. Verifikasi</span></div>
+
+  <form id="step1" class="space-y-4 fade">
+    <h1 class="text-2xl font-extrabold">Buat Akun Baru</h1>
+    <input id="name" required placeholder="Nama lengkap" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+    <input id="email" type="email" required placeholder="Email" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+    <input id="phone" type="tel" required placeholder="No. WhatsApp (08xxxxxxxxxx)" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+    <select id="role" class="w-full border border-slate-200 rounded-lg p-3 outline-none"><option value="user">Pencari Kos</option><option value="owner">Pemilik Kos</option></select>
+    <input id="pw" type="password" required minlength="6" placeholder="Password (min. 6 karakter)" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-primary/40">
+    <button class="w-full bg-primary text-white py-3 rounded-lg font-bold hover:bg-orange-600 transition">Lanjut →</button>
+    <p class="text-center text-sm text-slate-500">Sudah punya akun? <a href="login.html" class="text-primary font-bold">Masuk</a></p>
+  </form>
+
+  <div id="step2" class="hidden fade">
+    <h2 class="text-xl font-extrabold">Verifikasi Anda Manusia</h2>
+    <p class="mt-2 text-sm text-slate-600">Pilih <b>semua gambar</b> yang menampilkan: <span id="cat" class="px-2 py-0.5 rounded bg-orange-100 text-primary font-bold"></span></p>
+    <div id="grid" class="grid grid-cols-3 gap-2 mt-4"></div>
+    <div class="flex justify-between items-center text-xs text-slate-500 mt-3"><span id="att"></span><button id="refresh" type="button" class="font-bold text-primary hover:underline">🔄 Refresh Tantangan</button></div>
+    <div class="flex gap-3 mt-5"><button id="back" class="px-4 py-3 rounded-lg bg-slate-100 font-semibold">← Kembali</button><button id="verify" class="flex-grow bg-primary text-white py-3 rounded-lg font-bold hover:bg-orange-600 transition">Verifikasi &amp; Daftar</button></div>
+  </div>
+</div></main>
+<script>
+if (MK.cur()) location.href = 'index.html';
+const $ = id => document.getElementById(id);
+const CATS = { key: ['🔑', '🗝️', 'Kunci'], ac: ['❄️', '🌬️', 'AC / Pendingin'], bed: ['🛏️', '🛌', 'Kamar Tidur / Kasur'] };
+const DIS = ['🚗', '🍳', '🐈', '🌳', '🎸', '📚', '🍕', '⚽', '🎈', '🍉'];
+let cat, tiles, target, sel, attempts = 0, locked = false, data;
+
+function gen() {
+  const ks = Object.keys(CATS); cat = ks[Math.random() * ks.length | 0];
+  const n = 3 + (Math.random() * 2 | 0), idx = [...Array(9).keys()].sort(() => Math.random() - .5);
+  target = new Set(idx.slice(0, n)); tiles = Array(9);
+  idx.forEach((p, j) => tiles[p] = j < n ? CATS[cat][j % 2] : DIS[Math.random() * DIS.length | 0]);
+  sel = new Set(); draw();
+}
+function draw() {
+  $('cat').textContent = CATS[cat][2];
+  $('grid').innerHTML = tiles.map((t, i) => `<button type="button" data-i="${i}" class="aspect-square rounded-xl text-4xl flex items-center justify-center border-2 transition ${sel.has(i) ? 'border-primary bg-orange-50 scale-95' : 'border-slate-200 bg-slate-50 hover:border-orange-300'}">${t}</button>`).join('');
+  $('att').textContent = `Percobaan gagal: ${attempts}/3`;
+}
+$('grid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || locked) return; const i = +b.dataset.i; sel.has(i) ? sel.delete(i) : sel.add(i); draw(); };
+$('refresh').onclick = () => { if (!locked) gen(); };
+$('back').onclick = () => { $('step2').classList.add('hidden'); $('step1').classList.remove('hidden'); $('s2').className = 'px-3 py-1 rounded-full bg-slate-100 text-slate-400'; };
+
+$('step1').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); MK.busy(b, true); await new Promise(r => setTimeout(r, 400)); MK.busy(b, false);
+  data = { name: $('name').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(), role: $('role').value, password: $('pw').value };
+  $('step1').classList.add('hidden'); $('step2').classList.remove('hidden'); $('s2').className = 'px-3 py-1 rounded-full bg-primary text-white'; gen();
+};
+$('verify').onclick = async e => {
+  if (locked) return MK.toast('Terlalu banyak percobaan. Tunggu sebentar.', 'warning');
+  const ok = sel.size === target.size && [...sel].every(i => target.has(i)), b = e.currentTarget;
+  if (!ok) {
+    attempts++;
+    if (attempts >= 3) {
+      locked = true; let s = 10; MK.toast('3 kali gagal. Coba lagi dalam 10 detik.', 'error');
+      const t = setInterval(() => { $('att').textContent = `Terkunci ${--s} detik...`; if (s <= 0) { clearInterval(t); locked = false; attempts = 0; gen(); } }, 1000);
+      $('att').textContent = 'Terkunci 10 detik...'; return;
+    }
+    MK.toast('Jawaban belum tepat. Tantangan diganti.', 'error'); return gen();
+  }
+  MK.busy(b, true);
+  try { await MK.register(data); MK.toast('Verifikasi berhasil! Akun dibuat, silakan masuk.'); setTimeout(() => location.href = 'login.html', 900); }
+  catch (err) { MK.busy(b, false); MK.toast(err.message, 'error'); $('back').click(); }
+};
+</script></body></html>
